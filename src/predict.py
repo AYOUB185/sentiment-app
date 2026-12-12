@@ -5,6 +5,7 @@ Usage :
   python src/predict.py "Livraison rapide, très satisfait"
   >>> from predict import predict ; predict("texte")
 """
+import os
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -12,7 +13,12 @@ from typing import TypedDict
 
 import joblib
 
-MODELE = Path(__file__).resolve().parents[1] / "models" / "sentiment.joblib"
+MODELE = Path(
+    os.environ.get(
+        "MODEL_PATH",
+        str(Path(__file__).resolve().parents[1] / "models" / "sentiment.joblib"),
+    )
+)
 
 
 class PredictResult(TypedDict):

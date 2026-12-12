@@ -1,0 +1,2 @@
+{"question":"Quel endpoint permet de classifier un avis ?","expected_keywords":["/predict","text"]}
+{"question":"Quelles sont les trois étiquettes de sentiment ?","expected_keywords":["positive","negative","indetermine"]}

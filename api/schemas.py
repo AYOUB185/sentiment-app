@@ -35,3 +35,36 @@ class HealthResponse(BaseModel):
 class ErrorResponse(BaseModel):
     """Format standard des erreurs FastAPI."""
     detail: str
+
+
+class RagIndexResponse(BaseModel):
+    indexed_documents: int
+    indexed_chunks: int
+
+
+class RagQuestion(BaseModel):
+    question: str = Field(..., min_length=1, max_length=2000)
+    top_k: int = Field(default=4, ge=1, le=8)
+
+    @field_validator("question")
+    @classmethod
+    def valider_question_non_vide(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("La question ne peut pas être vide ou composée uniquement d'espaces.")
+        return v
+
+
+class RagCitation(BaseModel):
+    source: str
+    chunk_id: str
+
+
+class RagAnswerResponse(BaseModel):
+    answer: str
+    citations: list[RagCitation]
+    citations_verified: bool
+
+
+class RagHealthResponse(BaseModel):
+    status: str
+    ollama: str

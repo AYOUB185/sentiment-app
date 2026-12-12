@@ -1,0 +1,15 @@
+.git
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+.env
+models/*
+data/*
+!data/knowledge/
+!data/knowledge/**
+!data/rag_eval.jsonl

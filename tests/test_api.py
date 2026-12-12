@@ -56,3 +56,28 @@ def test_predict_texte_vide_422(client):
 def test_predict_champ_manquant_422(client):
     assert client.post("/predict", json={}).status_code == 422
     assert client.post("/predict", json={"text": 42}).status_code == 422
+
+
+def test_rag_question_retourne_des_citations_verifiees(client, monkeypatch):
+    class FakeRagService:
+        def ask(self, question, top_k):
+            assert question == "Quel endpoint utiliser ?"
+            assert top_k == 2
+            return {
+                "answer": "Utilisez POST /predict.",
+                "citations": [{"source": "demo.md", "chunk_id": "abc123"}],
+                "citations_verified": True,
+            }
+
+    monkeypatch.setattr(client.app.state, "rag_service", FakeRagService())
+    response = client.post(
+        "/rag/ask",
+        json={"question": "Quel endpoint utiliser ?", "top_k": 2},
+    )
+    assert response.status_code == 200
+    assert response.json()["citations_verified"] is True
+    assert response.json()["citations"][0]["source"] == "demo.md"
+
+
+def test_rag_refuse_une_question_vide(client):
+    assert client.post("/rag/ask", json={"question": "   "}).status_code == 422

@@ -1,0 +1,10 @@
+# Runtime dependencies shared by the API and Streamlit containers.
+pandas==2.2.*
+scikit-learn==1.5.*
+joblib==1.4.*
+fastapi==0.115.*
+uvicorn[standard]==0.30.*
+pydantic==2.9.*
+httpx==0.27.*
+streamlit==1.39.*
+chromadb==0.5.23

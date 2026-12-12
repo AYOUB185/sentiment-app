@@ -5,6 +5,7 @@ donc aussi dans la CI, où le modèle lui-même n'existe pas. Les deux autres so
 ignorés tant que models/sentiment.joblib n'a pas été produit sur le poste.
 """
 import json
+import runpy
 import sys
 from pathlib import Path
 
@@ -43,6 +44,13 @@ def test_f1_au_dessus_du_seuil():
     metriques = lire_metriques()
     f1 = metriques["f1_macro"]
     assert f1 >= SEUIL_F1, f"F1 macro {f1} sous le seuil {SEUIL_F1} : réentraînez ou améliorez le modèle"
+
+
+def test_model_path_can_be_configured(monkeypatch, tmp_path):
+    configured_path = tmp_path / "custom-model.joblib"
+    monkeypatch.setenv("MODEL_PATH", str(configured_path))
+    namespace = runpy.run_path(str(RACINE / "src" / "predict.py"))
+    assert namespace["MODELE"] == configured_path
 
 
 def test_prediction_evidente(predicteur):

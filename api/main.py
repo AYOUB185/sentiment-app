@@ -10,7 +10,16 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.model import load_model
-from api.schemas import HealthResponse, PredictRequest, PredictResponse
+from api.rag import RagError, RagNotReadyError, RagService
+from api.schemas import (
+    HealthResponse,
+    PredictRequest,
+    PredictResponse,
+    RagAnswerResponse,
+    RagHealthResponse,
+    RagIndexResponse,
+    RagQuestion,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("sentiment_api")
@@ -21,9 +30,13 @@ async def lifespan(app: FastAPI):
     """Charge le modèle une seule fois, avant la première requête."""
     logger.info("Démarrage de l'API...")
     app.state.classifier = load_model()
+    app.state.rag_service = RagService()
     logger.info("Modèle chargé avec succès : %s", app.state.classifier.model_name)
-    yield
-    logger.info("Arrêt de l'API")
+    try:
+        yield
+    finally:
+        app.state.rag_service.close()
+        logger.info("Arrêt de l'API")
 
 
 app = FastAPI(
@@ -77,6 +90,37 @@ async def predict(request: PredictRequest):
         raise HTTPException(status_code=500, detail="Erreur interne du serveur") from None
     logger.info("predict: %r -> %s (%.2f)", request.text[:50], result["label"], result["score"])
     return result
+
+
+@app.get("/rag/health", response_model=RagHealthResponse, summary="Santé du service RAG")
+def rag_health():
+    try:
+        app.state.rag_service.health()
+    except RagError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    return {"status": "OK", "ollama": "available"}
+
+
+@app.post("/rag/index", response_model=RagIndexResponse, summary="Indexer les documents locaux")
+def rag_index():
+    try:
+        return app.state.rag_service.index_documents()
+    except RagNotReadyError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except RagError as error:
+        logger.exception("Erreur lors de l'indexation RAG")
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.post("/rag/ask", response_model=RagAnswerResponse, summary="Poser une question au corpus local")
+def rag_ask(request: RagQuestion):
+    try:
+        return app.state.rag_service.ask(request.question, request.top_k)
+    except RagNotReadyError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except RagError as error:
+        logger.exception("Erreur lors de la génération RAG")
+        raise HTTPException(status_code=503, detail=str(error)) from error
 
 
 if __name__ == "__main__":  # pragma: no cover
