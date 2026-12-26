@@ -20,41 +20,65 @@ pytest -q                        # mêmes vérifications sous forme de tests
 
 La démarche complète de test, étape par étape, est dans `TESTS.md`.
 
-## TP6 — Conteneurs Docker
+## TP6 : Docker Compose
 
-Docker Compose construit une API FastAPI et une interface Streamlit séparées.
-Sous PowerShell, lancez-les avec :
+Utilisez Docker Desktop en mode conteneurs Linux. Dans PowerShell, depuis la
+racine du dépôt :
 
 ```powershell
-docker compose up --build
+Copy-Item .env.example .env
+docker compose config
+docker compose up -d --build --wait
+docker compose ps
+python scripts\smoke_test.py
 ```
 
-L'interface est disponible sur `http://localhost:8501`, l'API sur
-`http://localhost:8000` et sa documentation sur `http://localhost:8000/docs`.
-Le modèle de démonstration est produit pendant le build. Pour utiliser un autre
-modèle, définissez `MODEL_PATH` vers un fichier accessible par le conteneur API.
-Vérifiez le déploiement avec `python scripts\smoke_test.py`.
+Compose construit l'API FastAPI et l'interface Streamlit. Le service ponctuel
+`model-init` entraîne le modèle de démonstration dans `models\sentiment.joblib`;
+l'API le monte ensuite en lecture seule. L'API écoute sur `0.0.0.0:8000` dans
+son conteneur et l'interface l'appelle par `http://api:8000`.
 
-Le serveur MLflow facultatif s'active avec
-`docker compose --profile mlflow up --build`.
+- Interface : `http://localhost:8501`
+- API et documentation : `http://localhost:8000` et `/docs`
+- Santé : `http://localhost:8000/health`
+- MLflow facultatif : `docker compose --profile tracking up -d mlflow`
 
-## TP7 — RAG local
+Le Dockerfile utilise une étape `builder` pour installer les dépendances, puis
+des images d'exécution distinctes pour l'API et l'interface. Le processus de
+chaque conteneur tourne sous l'utilisateur `appuser` (UID 10001).
 
-Le service RAG indexe les fichiers Markdown et texte de `data/knowledge` dans
-ChromaDB, puis utilise Ollama pour les embeddings et les réponses. Démarrez
-Ollama avec `docker compose --profile rag up --build -d`, puis téléchargez les
-modèles requis :
+Arrêt normal : `docker compose down`. Pour retirer aussi les données Chroma,
+Ollama et MLflow : `docker compose down -v`.
+
+## TP7 : RAG local
+
+Le service indexe les fichiers `.md` et `.txt` de `data/knowledge` dans
+ChromaDB. Ollama fournit localement les embeddings et les réponses. Activez le
+profil RAG et téléchargez les deux modèles une première fois :
 
 ```powershell
+docker compose --profile rag up -d --build --wait
 docker compose exec ollama ollama pull nomic-embed-text
 docker compose exec ollama ollama pull llama3.2
 Invoke-RestMethod -Method Post http://localhost:8000/rag/index
 ```
 
-Posez ensuite une question avec `POST /rag/ask` (JSON : `{"question":"..."}`).
-Les citations retournées sont limitées aux identifiants de passages retrouvés.
-Le jeu d'évaluation d'exemple est `data/rag_eval.jsonl` ; après indexation,
-lancez `python scripts\evaluate_rag.py`.
+Interrogez le corpus avec :
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/rag/ask `
+  -ContentType 'application/json' `
+  -Body '{"question":"Quel endpoint permet de classifier un avis ?"}'
+```
+
+Le service ne contacte que l'Ollama du réseau Compose. Il renvoie les sources
+des passages retrouvés et vérifie que chaque identifiant de citation existe
+parmi ces passages. Pour évaluer les questions d'exemple, indexez le corpus,
+puis lancez `python scripts\evaluate_rag.py`.
+
+Le guide de commandes, les contrôles et les questions de compte rendu sont dans
+[`docs/TP6_TP7.md`](docs/TP6_TP7.md). Les résultats de mesures sont à remplir
+depuis votre poste ; les valeurs de référence du cours ne sont pas vos mesures.
 
 ## Structure
 

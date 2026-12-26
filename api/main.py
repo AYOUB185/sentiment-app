@@ -30,12 +30,13 @@ async def lifespan(app: FastAPI):
     """Charge le modèle une seule fois, avant la première requête."""
     logger.info("Démarrage de l'API...")
     app.state.classifier = load_model()
-    app.state.rag_service = RagService()
+    rag_service = RagService()
+    app.state.rag_service = rag_service
     logger.info("Modèle chargé avec succès : %s", app.state.classifier.model_name)
     try:
         yield
     finally:
-        app.state.rag_service.close()
+        rag_service.close()
         logger.info("Arrêt de l'API")
 
 

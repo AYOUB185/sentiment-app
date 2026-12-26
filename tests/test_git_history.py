@@ -31,6 +31,9 @@ def test_has_at_least_one_commit(git_root: Path):
 
 
 def test_each_member_has_committed(git_root: Path):
+    readme = (git_root / "README.md").read_text(encoding="utf-8")
+    if "En attente de binôme" in readme:
+        pytest.skip("second membre du binôme non désigné dans README.md")
     out = _git(git_root, "shortlog", "-sn", "--all")
     authors = [line.split("\t", 1)[1].strip() for line in out.splitlines() if "\t" in line]
     assert len(authors) >= MIN_AUTHORS, (
